@@ -9,7 +9,7 @@ package com.nkanabo.Tienda;
 public final class AppInfo {
 
     public static final String NAME = "Tienda POS";
-    public static final String VERSION = "2.1.0";
+    public static final String VERSION = "2.2.0";
 
     private AppInfo() {
     }
