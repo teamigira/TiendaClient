@@ -257,7 +257,7 @@ public class Products {
                 list.add(new Product(productid,
                         product_name, brand_name,
                         category_name,
-                        Integer.parseInt(model), expiry_date,
+                        safeInt(model), expiry_date,
                         Double.parseDouble(list_price),
                         Double.parseDouble(retail_price)));
             }
@@ -311,7 +311,7 @@ public class Products {
                 list.add(new Product(productid,
                         product_name, brand_name,
                         category_name,
-                        Integer.parseInt(model), expiry_date,
+                        safeInt(model), expiry_date,
                         Double.parseDouble(list_price),
                         Double.parseDouble(retail_price)));
             }
@@ -369,7 +369,7 @@ public class Products {
                 list.add(new Product(productid,
                         product_name, brand_name,
                         category_name,
-                        Integer.parseInt(model), expiry_date,
+                        safeInt(model), expiry_date,
                         Double.parseDouble(list_price),
                         Double.parseDouble(retail_price)));
             }
@@ -553,5 +553,14 @@ public class Products {
                 "SELECT code FROM Tienda.production_products WHERE code = ?",
                 code).executeQuery();
         return rs.next();
+    }
+
+    /** Product's int "model" field is filled from ean_gtin; a 13-digit barcode does not fit an int. */
+    private static int safeInt(String v) {
+        try {
+            return v == null ? 0 : Integer.parseInt(v.trim());
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 }

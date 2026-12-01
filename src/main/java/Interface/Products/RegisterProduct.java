@@ -123,6 +123,90 @@ public final class RegisterProduct extends javax.swing.JFrame {
         initializeLoadedPermissions();
         initializeRolePermissionsMap();
         userHasPermission();
+        installCataloguePickers();
+    }
+
+    // ---- Brand / category pickers --------------------------------------
+    // The brand and category used to be free text that was stored as-is in
+    // brand_id / category_id, so products did not link to a real brand or
+    // category (and dropped out of lists that join on the id). They are now
+    // chosen from the registered brands / categories, with "+ New" to create
+    // one on the spot.
+
+    private final javax.swing.JComboBox<Classes.Functions.Catalogue.Entry> brandCombo =
+            new javax.swing.JComboBox<>();
+    private final javax.swing.JComboBox<Classes.Functions.Catalogue.Entry> categoryCombo =
+            new javax.swing.JComboBox<>();
+
+    private void installCataloguePickers() {
+        replaceWithPicker(brandname, brandCombo, Classes.Functions.Catalogue.Kind.BRAND);
+        replaceWithPicker(categoryname, categoryCombo, Classes.Functions.Catalogue.Kind.CATEGORY);
+    }
+
+    private void replaceWithPicker(javax.swing.JTextField field,
+            javax.swing.JComboBox<Classes.Functions.Catalogue.Entry> combo,
+            Classes.Functions.Catalogue.Kind kind) {
+        javax.swing.JPanel picker = new javax.swing.JPanel(new java.awt.BorderLayout(4, 0));
+        picker.setOpaque(false);
+        combo.setName(kind.word + "Combo");
+        combo.setFont(field.getFont());
+        javax.swing.JButton add = new javax.swing.JButton("+ New");
+        add.setName("new_" + kind.word);
+        add.setToolTipText("Register a new " + kind.word + " without leaving this form");
+        add.addActionListener(e -> addCatalogueEntry(combo, kind));
+        picker.add(combo, java.awt.BorderLayout.CENTER);
+        picker.add(add, java.awt.BorderLayout.EAST);
+        java.awt.Container parent = field.getParent();
+        if (parent != null && parent.getLayout() instanceof javax.swing.GroupLayout) {
+            ((javax.swing.GroupLayout) parent.getLayout()).replace(field, picker);
+        }
+        reloadCombo(combo, kind, null);
+    }
+
+    private void reloadCombo(javax.swing.JComboBox<Classes.Functions.Catalogue.Entry> combo,
+            Classes.Functions.Catalogue.Kind kind, String selectId) {
+        combo.removeAllItems();
+        try {
+            Classes.Functions.Catalogue.Entry general = null, pick = null;
+            for (Classes.Functions.Catalogue.Entry e : Classes.Functions.Catalogue.list(kind)) {
+                combo.addItem(e);
+                if (e.id.equals(selectId)) {
+                    pick = e;
+                }
+                if ("General".equalsIgnoreCase(e.name)) {
+                    general = e;
+                }
+            }
+            if (pick != null) {
+                combo.setSelectedItem(pick);
+            } else if (general != null) {
+                combo.setSelectedItem(general);
+            }
+        } catch (SQLException ex) {
+            Classes.Utilities.Log.error(ex);
+        }
+    }
+
+    private void addCatalogueEntry(javax.swing.JComboBox<Classes.Functions.Catalogue.Entry> combo,
+            Classes.Functions.Catalogue.Kind kind) {
+        String name = JOptionPane.showInputDialog(this, "New " + kind.word + " name:",
+                "New " + kind.word, JOptionPane.PLAIN_MESSAGE);
+        if (name == null || name.trim().isEmpty()) {
+            return;
+        }
+        try {
+            String id = Classes.Functions.Catalogue.add(kind, name);
+            reloadCombo(combo, kind, id);
+        } catch (SQLException ex) {
+            Classes.Utilities.Log.error(ex);
+            JOptionPane.showMessageDialog(this, "Could not add the " + kind.word + ": " + ex.getMessage(),
+                    "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private String selectedId(javax.swing.JComboBox<Classes.Functions.Catalogue.Entry> combo) {
+        Object o = combo.getSelectedItem();
+        return o instanceof Classes.Functions.Catalogue.Entry ? ((Classes.Functions.Catalogue.Entry) o).id : null;
     }
 
     /**
@@ -1090,11 +1174,17 @@ public final class RegisterProduct extends javax.swing.JFrame {
                 unit_of_measure = 1;
         }
 
+        String categoryId = selectedId(categoryCombo);
+        String brandId = selectedId(brandCombo);
+        if (categoryId == null || brandId == null) {
+            JOptionPane.showMessageDialog(this, "Choose a brand and a category (use \"+ New\" to add one).");
+            return;
+        }
         Object[] obj = {
             codeinput.getText(),
             barcodeinput.getText(),
-            categoryname.getText(),
-            brandname.getText(),
+            categoryId,
+            brandId,
             descriptioninput.getText(),
             locationinput.getText(),
             costinput.getText(),

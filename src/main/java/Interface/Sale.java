@@ -75,6 +75,251 @@ public class Sale extends javax.swing.JFrame {
         setTotal();
         installOrderMenu();
         installSaleLabels();
+        installSaleShortcuts();
+        installScanner();
+    }
+
+    // =====================================================================
+    // Barcode scanning from anywhere on the Sale screen
+    // =====================================================================
+
+    /**
+     * A barcode scanner is a keyboard: it types the code very fast and ends
+     * with Enter. Previously only the search box reacted to it. This dispatcher
+     * watches every key typed in the Sale window (unless the search box has the
+     * focus, which handles Enter itself): characters are held back briefly; if
+     * Enter follows quickly the text is treated as a scan and the product is
+     * added. If not (a person typing in the quantity box), the characters are
+     * passed on to that field unchanged.
+     */
+    private static final int SCAN_GAP_MS = 80;
+    private final StringBuilder scanBuffer = new StringBuilder();
+    private java.awt.Component scanTarget;
+    private javax.swing.Timer scanFlush;
+    private boolean swallowEnter;
+    private java.awt.KeyEventDispatcher scanDispatcher;
+    private final JLabel scanStatus = new JLabel(" ");
+
+    private void installScanner() {
+        // The cart is edited through Discount / Return, never by typing into cells,
+        // so typed keys must not start a cell editor.
+        OrdersTable.setDefaultEditor(Object.class, null);
+        OrdersTable.putClientProperty("JTable.autoStartsEdit", Boolean.FALSE);
+        OrdersTable.setFocusable(true);
+
+        scanFlush = new javax.swing.Timer(SCAN_GAP_MS, e -> flushTypedKeys());
+        scanFlush.setRepeats(false);
+        scanDispatcher = this::dispatchScanKey;
+        java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager()
+                .addKeyEventDispatcher(scanDispatcher);
+        addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowClosed(java.awt.event.WindowEvent e) {
+                java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager()
+                        .removeKeyEventDispatcher(scanDispatcher);
+            }
+        });
+    }
+
+    private boolean dispatchScanKey(java.awt.event.KeyEvent e) {
+        java.awt.Component c = e.getComponent();
+        if (!isDisplayable() || c == null || c == SearchProductForm
+                || javax.swing.SwingUtilities.getWindowAncestor(c) != this
+                && c != this) {
+            return false;
+        }
+        int id = e.getID();
+        boolean enter = e.getKeyCode() == java.awt.event.KeyEvent.VK_ENTER
+                || e.getKeyChar() == '\n' || e.getKeyChar() == '\r';
+        if (enter) {
+            if (id == java.awt.event.KeyEvent.KEY_PRESSED && scanBuffer.length() > 0) {
+                scanFlush.stop();
+                String code = scanBuffer.toString();
+                scanBuffer.setLength(0);
+                if (addScannedCode(code, scanTarget)) {
+                    swallowEnter = true;
+                    return true;
+                }
+                replayTyped(code, scanTarget);
+                return false;
+            }
+            if (swallowEnter) {
+                if (id == java.awt.event.KeyEvent.KEY_RELEASED) {
+                    swallowEnter = false;
+                }
+                return true;
+            }
+            return false;
+        }
+        if (id == java.awt.event.KeyEvent.KEY_TYPED) {
+            char ch = e.getKeyChar();
+            int mods = e.getModifiersEx() & (java.awt.event.InputEvent.CTRL_DOWN_MASK
+                    | java.awt.event.InputEvent.ALT_DOWN_MASK | java.awt.event.InputEvent.META_DOWN_MASK);
+            if (ch < 32 || ch == 127 || ch == java.awt.event.KeyEvent.CHAR_UNDEFINED || mods != 0) {
+                return false;
+            }
+            scanBuffer.append(ch);
+            scanTarget = c;
+            scanFlush.restart();
+            return true;
+        }
+        return false;
+    }
+
+    /** Typing was too slow to be a scanner: give the characters to the field. */
+    private void flushTypedKeys() {
+        if (scanBuffer.length() == 0) {
+            return;
+        }
+        String typed = scanBuffer.toString();
+        scanBuffer.setLength(0);
+        replayTyped(typed, scanTarget);
+    }
+
+    private void replayTyped(String text, java.awt.Component target) {
+        if (target instanceof javax.swing.text.JTextComponent) {
+            javax.swing.text.JTextComponent tc = (javax.swing.text.JTextComponent) target;
+            if (tc.isEditable() && tc.isEnabled()) {
+                tc.replaceSelection(text);
+            }
+        }
+    }
+
+    /**
+     * Adds a scanned code. Returns false only when the code is not a product
+     * and the keys came from a text field (so they are given back to it).
+     */
+    private boolean addScannedCode(String code, java.awt.Component from) {
+        String v = code.trim();
+        if (v.isEmpty()) {
+            return false;
+        }
+        try {
+            Classes.Functions.Cart.Product p = Classes.Functions.Cart.findByCodeOrBarcode(v);
+            if (p == null) {
+                if (from instanceof javax.swing.text.JTextComponent) {
+                    return false;
+                }
+                java.awt.Toolkit.getDefaultToolkit().beep();
+                showStatus("Barcode " + v + " is not registered.", true);
+                return true;
+            }
+            addToCart(p, 1);
+            return true;
+        } catch (SQLException ex) {
+            Classes.Utilities.Log.error(ex);
+            showStatus("Could not add " + v + ": " + ex.getMessage(), true);
+            return true;
+        }
+    }
+
+    /** Adds a product (merging with an existing cart line) and refreshes the screen. */
+    private void addToCart(Classes.Functions.Cart.Product p, double qty) throws SQLException {
+        Classes.Functions.Cart.Result r = Classes.Functions.Cart.add(p, qty);
+        if (!r.ok) {
+            java.awt.Toolkit.getDefaultToolkit().beep();
+            showStatus(r.message, true);
+            return;
+        }
+        refreshCart();
+        selectCartLine(p.code);
+        showStatus(r.message, false);
+    }
+
+    private void selectCartLine(String code) {
+        for (int i = 0; i < ordersModel.getRowCount(); i++) {
+            if (code.equals(String.valueOf(ordersModel.getValueAt(i, 1)))) {
+                OrdersTable.setRowSelectionInterval(i, i);
+                OrdersTable.scrollRectToVisible(OrdersTable.getCellRect(i, 0, true));
+                return;
+            }
+        }
+    }
+
+    private void showStatus(String text, boolean problem) {
+        scanStatus.setText(text);
+        scanStatus.setForeground(problem ? new java.awt.Color(0xC62828) : new java.awt.Color(0x2E7D32));
+    }
+
+    /** Adds what is typed in the search box: a code, a barcode or a product name. */
+    private void addFromSearchBox() {
+        String typed = SearchProductForm.getText().trim();
+        if (typed.isEmpty() || typed.equals("Code, Product name, Bar code scanner")) {
+            showStatus("Type or scan a product first.", true);
+            return;
+        }
+        double qty;
+        try {
+            qty = Double.parseDouble(qtyfield.getText().trim());
+        } catch (NumberFormatException ex) {
+            qty = 1;
+            qtyfield.setText("1");
+        }
+        try {
+            Classes.Functions.Cart.Product p = Classes.Functions.Cart.findByCodeOrBarcode(typed);
+            if (p == null) {
+                p = Classes.Functions.Cart.findByName(typed);
+            }
+            if (p == null) {
+                java.awt.Toolkit.getDefaultToolkit().beep();
+                showStatus("\"" + typed + "\" not found. Pick it from the suggestions list.", true);
+                return;
+            }
+            addToCart(p, qty);
+            SearchProductForm.setText("");
+            qtyfield.setText("1");
+        } catch (SQLException ex) {
+            Classes.Utilities.Log.error(ex);
+            showStatus("Could not add: " + ex.getMessage(), true);
+        }
+    }
+
+    /** Function keys shown on the buttons (they were labels only before). */
+    private void installSaleShortcuts() {
+        javax.swing.JRootPane root = getRootPane();
+        // JTable uses F2 for "edit cell", which would swallow Complete sale.
+        for (int when : new int[]{javax.swing.JComponent.WHEN_FOCUSED,
+            javax.swing.JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT}) {
+            OrdersTable.getInputMap(when).put(javax.swing.KeyStroke.getKeyStroke("F2"), "none");
+        }
+        bindKey(root, "F2", "completeSale", this::completeOrder);
+        bindKey(root, "F3", "discount", this::applyLineDiscount);
+        bindKey(root, "F4", "comments", this::editOrderComment);
+        bindKey(root, "F5", "savedOrders", this::openSavedOrders);
+        bindKey(root, "F6", "admin", this::backToDashboard);
+        bindKey(root, "F8", "hold", this::holdOrder);
+        bindKey(root, "F9", "shipping", this::showShippingInfo);
+
+        saveLabel.setText("Complete sale (F2)");
+        saveLabel.setToolTipText("<html>Finish this sale: the cart is saved permanently as an order with "
+                + "its own order number,<br>prices, totals, date and time, then emptied for the next "
+                + "customer.<br>Find it again under <b>Saved orders (F5)</b>.</html>");
+        SaveLabel.setText("Add");
+        SaveLabel.setToolTipText("Add the product typed in the search box to the cart (same as Enter)");
+    }
+
+    private void bindKey(javax.swing.JRootPane root, String key, String name, Runnable action) {
+        root.getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW)
+                .put(javax.swing.KeyStroke.getKeyStroke(key), name);
+        root.getActionMap().put(name, new javax.swing.AbstractAction() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                action.run();
+            }
+        });
+    }
+
+    /** Opens the list of saved (completed) and held orders. */
+    private void openSavedOrders() {
+        openSavedOrders(null);
+    }
+
+    private void openSavedOrders(String select) {
+        Interface.Sales.SavedOrdersDialog d = new Interface.Sales.SavedOrdersDialog(this, this::refreshCart);
+        if (select != null) {
+            d.showOrder(select);
+        }
+        d.setVisible(true);
     }
 
     /** Optional note attached to the current order, printed on the receipt. */
@@ -186,8 +431,10 @@ public class Sale extends javax.swing.JFrame {
         javax.swing.JMenuBar bar = new javax.swing.JMenuBar();
         javax.swing.JMenu order = new javax.swing.JMenu("Order");
 
-        javax.swing.JMenuItem hold = new javax.swing.JMenuItem("Hold current order");
-        javax.swing.JMenuItem complete = new javax.swing.JMenuItem("Complete order (save)");
+        javax.swing.JMenuItem hold = new javax.swing.JMenuItem("Hold current order (F8)");
+        javax.swing.JMenuItem complete = new javax.swing.JMenuItem("Complete sale & save order (F2)");
+        javax.swing.JMenuItem saved = new javax.swing.JMenuItem("Saved orders… (F5)");
+        saved.addActionListener(e -> openSavedOrders());
         javax.swing.JMenu reopen = new javax.swing.JMenu("Reopen order");
         javax.swing.JMenuItem reopenHeld = new javax.swing.JMenuItem("Reopen a held order…");
         javax.swing.JMenuItem reopenDone = new javax.swing.JMenuItem("Reopen a completed order…");
@@ -203,7 +450,20 @@ public class Sale extends javax.swing.JFrame {
         order.add(complete);
         order.addSeparator();
         order.add(reopen);
+        order.addSeparator();
+        order.add(saved);
         bar.add(order);
+        javax.swing.JButton savedBtn = new javax.swing.JButton("Saved orders (F5)");
+        savedBtn.setName("savedOrdersButton");
+        savedBtn.setFocusable(false);
+        savedBtn.setToolTipText("Search, view, reprint or reuse every completed order");
+        savedBtn.addActionListener(e -> openSavedOrders());
+        bar.add(savedBtn);
+        bar.add(javax.swing.Box.createHorizontalStrut(20));
+        scanStatus.setName("scanStatus");
+        scanStatus.setFont(scanStatus.getFont().deriveFont(java.awt.Font.BOLD, 14f));
+        bar.add(scanStatus);
+        bar.add(javax.swing.Box.createHorizontalGlue());
         setJMenuBar(bar);
     }
 
@@ -354,7 +614,8 @@ public class Sale extends javax.swing.JFrame {
           for(int i=0; i<c; i++){
           Double qty = DoubleConverter(ordersModel.getValueAt(i, 3).toString());
           Double price = DoubleConverter(ordersModel.getValueAt(i, 4).toString());
-          Total += qty*price;
+          Double disc = DoubleConverter(String.valueOf(ordersModel.getValueAt(i, 5)));
+          Total += qty*price - disc;
           }
           UserSettings us = new UserSettings();
           NumericalFormats nf = new NumericalFormats();
@@ -815,19 +1076,7 @@ public class Sale extends javax.swing.JFrame {
         // code or barcode and add the item straight away.
         if (evt != null && evt.getKeyCode() == java.awt.event.KeyEvent.VK_ENTER) {
             jPopupMenu1.setVisible(false);
-            String typed = SearchProductForm.getText().trim();
-            try {
-                String name = Products.findNameByBarcode(typed);
-                if (name != null) {
-                    SearchProductForm.setText(name);
-                }
-            } catch (SQLException | ClassNotFoundException ex) {
-                Classes.Utilities.Log.error(ex);
-            }
-            if (qtyfield.getText().trim().isEmpty()) {
-                qtyfield.setText("1");
-            }
-            SaveLabelMouseClicked(null);
+            addFromSearchBox();
             return;
         }
         // Search engine
@@ -943,93 +1192,52 @@ public class Sale extends javax.swing.JFrame {
     }//GEN-LAST:event_qtyfieldKeyReleased
 
     private void SaveLabelMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_SaveLabelMouseClicked
-            try {                                       
-                //Save the order:
-                Double quantity;
-                Double discount=0.0;
-                quantity = Double.parseDouble(qtyfield.getText());
-                String product_id = SearchProductForm.getText();
-                SimpleDateFormat dcn = new SimpleDateFormat("yyyy-MM-dd");
-                //String backdated = dcn.format(backdate.getDate());
-                String backdated = "";
-                boolean stockUpdate = false;
-                setTotal();
-                try {
-                    // Make sure the product actually resolves before judging stock,
-                    // so an unrecognised name says so instead of "out of stock".
-                    String resolved = Products.getProductId(product_id);
-                    if (resolved == null || resolved.equals("0")) {
-                        JOptionPane.showMessageDialog(this,
-                                "Product not found. Please pick it from the suggestions list.");
-                    } else {
-                        stockUpdate = Stocks.editStock(product_id, quantity);
-                        if (stockUpdate) {
-                            if (Orders.addOrderFromName(product_id, quantity, discount, backdated)) {
-                                JOptionPane.showMessageDialog(this, "Succesfully");
-                            }
-                        } else {
-                            JOptionPane.showMessageDialog(this, "Item Out of stock");
-                        }
-                    }
-                } catch (ClassNotFoundException ex) {
-                    Classes.Utilities.Log.error(ex);
-                    Logger.getLogger(Sale.class.getName()).log(Level.SEVERE, null, ex);
-                }
-                
-                
-                loadJtableValues();
-                SearchProductForm.setText("Code, Product name, Bar code scanner");
-//                LoadStockProducts();        
-            } catch (SQLException | ClassNotFoundException | ParseException ex) {
-                    Logger.getLogger(Sale.class.getName()).log(Level.SEVERE, null, ex);
-                }
+        // The small save icon next to QTY adds the typed product to the cart.
+        addFromSearchBox();
     }//GEN-LAST:event_SaveLabelMouseClicked
 
     private void saveLabelMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_saveLabelMouseClicked
-        // TODO add your handling code here:
-            int randomNumber = generateNumber();
-            try {
-                // Here i am setting text of the code to something random:
-                if (!checkOrderIdValidity(
-                        String.valueOf(randomNumber)
-                )) {
-                    row = OrdersTable.getSelectedRow();
-                    column = OrdersTable.getColumnCount();
-                    
-                    
-                    //Saving all orders that exists on the table.
-                    //Initialising counter.
-                    int c =   ordersModel.getRowCount();
-                    // Capture the receipt from the current cart BEFORE the items
-                    // are moved into the saved order (after saving they leave the cart).
-                    Classes.Functions.Printers.ReceiptPrinter receipt =
-                            buildReceipt(String.valueOf(randomNumber));
-                    try {
-                          for(int i=0; i<c; i++){
-                        //The lists of Ids
-                        String orderId = ordersModel.getValueAt(i, 0).toString();
-                        String product_id = ordersModel.getValueAt(i, 1).toString();
-                        Orders.saveOrderItem(orderId,product_id, randomNumber);
-                        }
-
-                            JOptionPane.showMessageDialog(this,
-                                    "Order saved succesfully");
-                            loadJtableValues();
-                            salePanel.repaint();
-                            salePanel.revalidate();
-                            // Honour the "Print" checkbox: show the receipt page.
-                            if (jCheckBox1.isSelected() && receipt != null) {
-                                receipt.showPreview(this);
-                            }
-                    } catch (ParseException ex) {
-                        Logger.getLogger(Sale.class.getName()).log(Level.SEVERE, null, ex);
-                    }
-                } else {
-                }
-
-            } catch (SQLException | ClassNotFoundException ex) {
-                Classes.Utilities.Log.error(ex);
+        // "Complete sale": store the cart permanently as a saved order.
+        if (!Classes.Functions.Orders.hasCartItems()) {
+            JOptionPane.showMessageDialog(this, "The cart is empty — scan or add items first.");
+            return;
+        }
+        try {
+            String cashier = Authentication.Sessions.LoggedUser != null
+                    ? Authentication.Sessions.LoggedUser : "";
+            Classes.Functions.SavedOrders.Order o =
+                    Classes.Functions.SavedOrders.completeCart(cashier, orderComment);
+            if (o == null) {
+                JOptionPane.showMessageDialog(this, "The cart is empty — nothing to save.");
+                return;
             }
+            orderComment = "";
+            loadJtableValues();
+            setTotal();
+            salePanel.repaint();
+            salePanel.revalidate();
+            showStatus("Order " + o.id + " saved.", false);
+            if (jCheckBox1.isSelected()) {
+                Interface.Sales.SavedOrdersDialog.receiptFor(o,
+                        Classes.Functions.SavedOrders.lines(o.id)).showPreview(this);
+            }
+            NumericalFormats nf = new NumericalFormats();
+            Object[] options = {"OK", "View saved order"};
+            int pick = JOptionPane.showOptionDialog(this,
+                    "Order " + o.id + " saved.\n\n"
+                    + o.lines + " item(s), quantity " + new java.text.DecimalFormat("#,##0.###").format(o.quantity) + "\n"
+                    + "Total: " + nf.accountsFormat(o.total) + "\n\n"
+                    + "You can find it any time under Saved orders (F5).",
+                    "Sale completed", JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE,
+                    null, options, options[0]);
+            if (pick == 1) {
+                openSavedOrders(o.id);
+            }
+        } catch (SQLException | ClassNotFoundException | ParseException ex) {
+            Classes.Utilities.Log.error(ex);
+            JOptionPane.showMessageDialog(this, "Could not save the order: " + ex.getMessage(),
+                    "Complete sale", JOptionPane.ERROR_MESSAGE);
+        }
     }//GEN-LAST:event_saveLabelMouseClicked
 
     /**

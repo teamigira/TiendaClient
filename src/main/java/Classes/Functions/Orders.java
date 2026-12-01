@@ -129,7 +129,10 @@ public class Orders {
             
             dateofOrder = milliConverter(dateToday);
             
-            String sqlquery = "SELECT * FROM Tienda.sales_order_items"
+            // cart_price: the price captured when the item was added (older
+            // lines without one fall back to the product's current price).
+            String sqlquery = "SELECT *, COALESCE(NULLIF(Tienda.sales_order_items.list_price, 0),"
+                + " Tienda.production_products.list_price) AS cart_price FROM Tienda.sales_order_items"
                 + " JOIN Tienda.production_products ON"
                 + " Tienda.sales_order_items.item_id = Tienda.production_products.code"
                 + " WHERE NOT EXISTS ("
@@ -137,7 +140,8 @@ public class Orders {
                 + "     WHERE Tienda.sales_order_items.order_id = Tienda.sales_orders.order_id"
                 + ")"
                 + " AND (Tienda.sales_order_items.status IS NULL"
-                + "      OR Tienda.sales_order_items.status = 'CART')";
+                + "      OR Tienda.sales_order_items.status = 'CART')"
+                + " ORDER BY Tienda.sales_order_items.order_id";
 
             // STEP 3: Execute a query 
 //            String sqlquery = "SELECT * FROM Tienda.sales_order_items"
@@ -151,7 +155,7 @@ public class Orders {
             ResultSet rs = stmt.executeQuery(sqlquery);
             while (rs.next()) {
                 String quantity = rs.getString("quantity");
-                String listprice = rs.getString("production_products.list_price");
+                String listprice = rs.getString("cart_price");
                 String discount = rs.getString("discount");
                 list.add(new Order(false,rs.getString("order_id"),
                         rs.getString("sales_order_items.product_id"),
@@ -440,7 +444,7 @@ public class Orders {
    public static ArrayList<String[]> listHeldOrders() {
        ArrayList<String[]> out = new ArrayList<>();
        String sql = "SELECT i.hold_ref, MAX(i.hold_label) AS label, COUNT(*) AS items, "
-               + "SUM(CAST(i.quantity AS DOUBLE) * p.list_price) AS total "
+               + "SUM(CAST(i.quantity AS DOUBLE) * COALESCE(NULLIF(i.list_price, 0), p.list_price)) AS total "
                + "FROM Tienda.sales_order_items i "
                + "JOIN Tienda.production_products p ON i.item_id = p.code "
                + "WHERE i.status = 'HELD' AND i.hold_ref IS NOT NULL "

@@ -954,6 +954,44 @@ public final class UIv2 extends javax.swing.JFrame {
      */
     private void wireMenus() {
         try {
+            // Brands and categories: one management page each, reachable from
+            // the menu and from the Products sub-header.
+            BrandsMenu.setText("Brands & Categories");
+            for (java.awt.event.MouseListener ml : BrandsMenu.getMouseListeners()) {
+                if (ml.getClass().getName().startsWith("Interface.UIv2")) {
+                    BrandsMenu.removeMouseListener(ml);
+                }
+            }
+            for (java.awt.event.ActionListener al : jMenuItem1.getActionListeners()) {
+                jMenuItem1.removeActionListener(al);
+            }
+            for (java.awt.event.MouseListener ml : jMenuItem1.getMouseListeners()) {
+                if (ml.getClass().getName().startsWith("Interface.UIv2")) {
+                    jMenuItem1.removeMouseListener(ml);
+                }
+            }
+            jMenuItem1.setText("Manage brands");
+            jMenuItem1.addActionListener(e -> showCatalogue(Classes.Functions.Catalogue.Kind.BRAND));
+            javax.swing.JMenuItem cats = new javax.swing.JMenuItem("Manage categories");
+            cats.setFont(jMenuItem1.getFont());
+            cats.addActionListener(e -> showCatalogue(Classes.Functions.Catalogue.Kind.CATEGORY));
+            BrandsMenu.add(cats, 1);
+            jMenuItem2.setText("Register product");
+
+            java.awt.Component[] existing = ProductsHeader.getComponents();
+            ProductsHeader.removeAll();
+            ProductsHeader.setLayout(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 24, 12));
+            for (java.awt.Component comp : existing) {
+                ProductsHeader.add(comp);
+            }
+            ProductsHeader.add(productsHeaderLink("Brands", "/resources/images/icons8-brands-64.png",
+                    () -> showCatalogue(Classes.Functions.Catalogue.Kind.BRAND)));
+            ProductsHeader.add(productsHeaderLink("Categories", "/resources/images/icons8-sorting-64.png",
+                    () -> showCatalogue(Classes.Functions.Catalogue.Kind.CATEGORY)));
+        } catch (Exception ex) {
+            Classes.Utilities.Log.error(ex);
+        }
+        try {
             // Brands ▸ Register was declared but never wired.
             if (jMenuItem2 != null && jMenuItem2.getActionListeners().length == 0) {
                 jMenuItem2.addActionListener(e -> {
@@ -3296,18 +3334,40 @@ public final class UIv2 extends javax.swing.JFrame {
         showBrands();
     }//GEN-LAST:event_BrandsMenuMouseClicked
 
-    /** Show the Brands &amp; Categories manager in the main panel. */
+    /** Show the Brands page in the main panel. */
     private void showBrands() {
-        if (brandsPanel == null) {
-            brandsPanel = new Interface.Products.BrandsPanel();
-        } else {
-            brandsPanel.reload();
-        }
+        showCatalogue(Classes.Functions.Catalogue.Kind.BRAND);
+    }
+
+    /** Show the Brands or Categories management page in the main panel. */
+    public void showCatalogue(Classes.Functions.Catalogue.Kind kind) {
+        Interface.Products.BrandsPanel page = new Interface.Products.BrandsPanel(kind);
+        brandsPanel = page;
         TablePanel.removeAll();
-        TablePanel.add(brandsPanel);
+        TablePanel.add(page);
         TablePanel.repaint();
         TablePanel.revalidate();
         getActiveClass("box");
+    }
+
+    /** A clickable link in the Products sub-header. */
+    private javax.swing.JLabel productsHeaderLink(String text, String icon, Runnable action) {
+        javax.swing.JLabel l = new javax.swing.JLabel(text);
+        l.setName(text.toLowerCase() + "Link");
+        l.setFont(new java.awt.Font("Segoe UI", 1, 14));
+        try {
+            java.awt.Image img = new javax.swing.ImageIcon(getClass().getResource(icon)).getImage();
+            l.setIcon(new javax.swing.ImageIcon(img.getScaledInstance(32, 32, java.awt.Image.SCALE_SMOOTH)));
+        } catch (Exception ignore) {
+        }
+        l.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
+        l.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                action.run();
+            }
+        });
+        return l;
     }
 
     private void jMenuItem1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jMenuItem1ActionPerformed
