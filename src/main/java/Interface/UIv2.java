@@ -953,7 +953,45 @@ public final class UIv2 extends javax.swing.JFrame {
      *   • Show               → quick navigation (Sales / Products / Reports / Customers)
      *   • Cash               → today's cash summary
      */
+    /**
+     * The words under the left-hand icons (Sales, Products, Statistics,
+     * Customers, Users) had no click handler: only the icons opened anything.
+     * Clicking a word now does the same as clicking its icon; if the user's
+     * role lacks the permission, it says so instead of doing nothing.
+     */
+    private void wireMenuCaptions() {
+        Object[][] pairs = {
+            {saleslabelmenu, saleslabel, "Sales"},
+            {productslabelmenu, ProductsLabelMenu, "Products"},
+            {statisticslabelmenu, stats, "Statistics"},
+            {customerslabelmenu, customers, "Customers"},
+            {userlabelmenu, adminilabelmenu, "Users"}};
+        for (Object[] p : pairs) {
+            javax.swing.JLabel word = (javax.swing.JLabel) p[0];
+            javax.swing.JLabel icon = (javax.swing.JLabel) p[1];
+            String name = (String) p[2];
+            word.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
+            word.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override
+                public void mouseClicked(java.awt.event.MouseEvent e) {
+                    if (!icon.isEnabled()) {
+                        JOptionPane.showMessageDialog(UIv2.this, "Your role (" + currentUserRole
+                                + ") does not have permission to open " + name + ".\n"
+                                + "An Administrator can grant it under Users > Roles & Permissions.",
+                                name, JOptionPane.INFORMATION_MESSAGE);
+                        return;
+                    }
+                    for (java.awt.event.MouseListener ml : icon.getMouseListeners()) {
+                        ml.mouseClicked(new java.awt.event.MouseEvent(icon, e.getID(), e.getWhen(),
+                                e.getModifiersEx(), 5, 5, e.getClickCount(), false, e.getButton()));
+                    }
+                }
+            });
+        }
+    }
+
     private void wireMenus() {
+        wireMenuCaptions();
         try {
             // Brands and categories: one management page each, reachable from
             // the menu and from the Products sub-header.
@@ -3981,8 +4019,11 @@ public final class UIv2 extends javax.swing.JFrame {
         Sheader.setFont(new Font("Segoe UI", Font.PLAIN, 20));
 
         // Align the header text to the left
-        DefaultTableCellRenderer headerRenderer = (DefaultTableCellRenderer) staffTable.getTableHeader().getDefaultRenderer();
-        headerRenderer.setHorizontalAlignment(SwingConstants.LEFT);
+        // Header alignment now follows each column (see UiPolish); never assume the renderer type.
+        if (staffTable.getTableHeader().getDefaultRenderer() instanceof DefaultTableCellRenderer) {
+            ((DefaultTableCellRenderer) staffTable.getTableHeader().getDefaultRenderer())
+                    .setHorizontalAlignment(SwingConstants.LEFT);
+        }
 
         getActiveClass("admin");
 

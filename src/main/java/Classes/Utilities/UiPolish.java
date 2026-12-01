@@ -148,15 +148,8 @@ public final class UiPolish {
         t.setDefaultRenderer(String.class, cells);
         t.setDefaultRenderer(Number.class, cells);
         if (t.getTableHeader() != null) {
-            TableCellRenderer original = t.getTableHeader().getDefaultRenderer();
-            t.getTableHeader().setDefaultRenderer((table, value, sel, focus, row, col) -> {
-                Component h = original.getTableCellRendererComponent(table, value, sel, focus, row, col);
-                if (h instanceof JLabel && table != null && col >= 0) {
-                    ((JLabel) h).setHorizontalAlignment(alignment(table, col));
-                    ((JLabel) h).setBorder(headerBorder());
-                }
-                return h;
-            });
+            t.getTableHeader().setDefaultRenderer(
+                    new AlignedHeaderRenderer(t.getTableHeader().getDefaultRenderer()));
         }
     }
 
@@ -221,6 +214,31 @@ public final class UiPolish {
     private static Border headerBorder() {
         Border base = javax.swing.UIManager.getBorder("TableHeader.cellBorder");
         return base == null ? PAD : javax.swing.BorderFactory.createCompoundBorder(base, PAD);
+    }
+
+    /**
+     * Header renderer that keeps the look-and-feel header but aligns each
+     * title like its column. It is a DefaultTableCellRenderer so older code
+     * that casts the header renderer to one keeps working.
+     */
+    static final class AlignedHeaderRenderer extends DefaultTableCellRenderer {
+
+        private final TableCellRenderer original;
+
+        AlignedHeaderRenderer(TableCellRenderer original) {
+            this.original = original;
+        }
+
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value, boolean sel,
+                boolean focus, int row, int col) {
+            Component h = original.getTableCellRendererComponent(table, value, sel, focus, row, col);
+            if (h instanceof JLabel && table != null && col >= 0) {
+                ((JLabel) h).setHorizontalAlignment(alignment(table, col));
+                ((JLabel) h).setBorder(headerBorder());
+            }
+            return h;
+        }
     }
 
     /** Default cell renderer: right for numeric columns, left for text. */
