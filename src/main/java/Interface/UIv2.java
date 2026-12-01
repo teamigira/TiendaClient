@@ -271,6 +271,22 @@ public final class UIv2 extends javax.swing.JFrame {
             jLabel1.setText(expiry.isEmpty()
                     ? tierName : tierName + " until " + expiry);
             jLabel1.setForeground(prem ? new java.awt.Color(0x2E7D32) : new java.awt.Color(0x616161));
+            // Warn as the licence end approaches: orange licence line, and a
+            // reminder once a day in the last WARN_DAYS days.
+            if (Authentication.LicenseManager.expiresSoon()) {
+                long left = Authentication.LicenseManager.licenceDaysLeft();
+                jLabel1.setText(tierName + " — expires " + (left == 0 ? "today" : "in " + left
+                        + (left == 1 ? " day" : " days")) + " (" + expiry + ")");
+                jLabel1.setForeground(new java.awt.Color(0xE65100));
+                if (Authentication.LicenseManager.firstWarningToday()) {
+                    java.awt.EventQueue.invokeLater(() -> JOptionPane.showMessageDialog(this,
+                            Authentication.LicenseManager.expiryWarning() + "\n\n"
+                            + "Contact your supplier for a new key before then, and enter it by\n"
+                            + "clicking the licence line at the top of the main window.\n"
+                            + "After that date Tienda will ask for a new key when it starts.",
+                            "Licence expiring", JOptionPane.WARNING_MESSAGE));
+                }
+            }
             // Click the licence line to enter or renew a licence key.
             jLabel1.setToolTipText("Click to enter or renew your licence key");
             jLabel1.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));

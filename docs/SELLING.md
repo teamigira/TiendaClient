@@ -24,6 +24,9 @@ java tools/licensing/TiendaLicenseTool.java issue \
   customer list for renewals.
 - Renewal = issue a new key for the same code; the customer pastes it via the
   licence line in the main window.
+- In the last 30 days the licence line turns orange ("expires in N days") and
+  a reminder pops up once a day. After the expiry date the app opens on the
+  activation screen with "This licence expired on …" until a new key is entered.
 
 Customers on the old monthly 16-digit codes need a new key after updating
 to 2.1.

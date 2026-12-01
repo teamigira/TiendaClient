@@ -62,12 +62,26 @@ public class ActivationDialog extends JFrame {
             status = "Licensed to " + LicenseManager.customer() + " ("
                     + LicenseManager.tierName(LicenseManager.currentTier()) + ") until "
                     + LicenseManager.expiryFormatted() + ".";
+        } else if (!LicenseManager.startupProblem().isEmpty()) {
+            // The saved key no longer works (usually: it expired).
+            status = "<html><b>" + LicenseManager.startupProblem() + "</b><br>"
+                    + "Enter a new licence key to continue"
+                    + (LicenseManager.trialDaysLeft() > 0 ? " (or continue the trial)." : ".") + "</html>";
         } else {
             long left = LicenseManager.trialDaysLeft();
             status = left > 0 ? "Free trial: " + left + (left == 1 ? " day" : " days") + " left."
                     : "Your free trial has ended. Enter a licence key to continue.";
         }
-        body.add(new JLabel(status), c);
+        JLabel statusLabel = new JLabel(status);
+        statusLabel.setName("licenceStatus");
+        if (!LicenseManager.startupProblem().isEmpty()) {
+            statusLabel.setForeground(new Color(0xC62828));
+        } else if (LicenseManager.expiresSoon()) {
+            statusLabel.setText("<html>" + status + "<br><b>" + LicenseManager.expiryWarning()
+                    + " Renew it to keep using Tienda.</b></html>");
+            statusLabel.setForeground(new Color(0xE65100));
+        }
+        body.add(statusLabel, c);
 
         body.add(new JLabel("<html><br>1. Send us this computer's code:</html>"), c);
         JTextField code = new JTextField(LicenseManager.machineCode());

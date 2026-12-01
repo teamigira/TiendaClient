@@ -204,8 +204,13 @@ public final class LicenseManager {
      */
     public static boolean isActivatedForToday() {
         String stored = PREFS.get("licenceKey", "");
+        startupProblem = "";
         if (!stored.isEmpty()) {
             current = check(stored);
+            if (current == null) {
+                // e.g. "This licence expired on 01-Dec-2027." — shown on the activation screen.
+                startupProblem = lastError;
+            }
             if (current != null) {
                 currentTier = current.tier;
                 trial = false;
@@ -429,6 +434,53 @@ public final class LicenseManager {
     public static String expiryFormatted() {
         LocalDate expiry = getExpiry();
         return expiry == null ? "" : expiry.format(PRETTY);
+    }
+
+    /** Days before expiry from which the owner is warned. */
+    public static final int WARN_DAYS = 30;
+
+    private static String startupProblem = "";
+
+    /**
+     * Why the saved licence key was refused at startup (for example that it
+     * expired), or "" if there was none or it was accepted.
+     */
+    public static String startupProblem() {
+        return startupProblem;
+    }
+
+    /** Days until the licence expires (0 on the last day), or -1 when not on a licence. */
+    public static long licenceDaysLeft() {
+        if (current == null || trial) {
+            return -1;
+        }
+        return ChronoUnit.DAYS.between(today(), current.expiry);
+    }
+
+    /** True when a licence is active and expires within {@link #WARN_DAYS} days. */
+    public static boolean expiresSoon() {
+        long d = licenceDaysLeft();
+        return d >= 0 && d <= WARN_DAYS;
+    }
+
+    /** A plain sentence about the licence expiry, for warnings. */
+    public static String expiryWarning() {
+        long d = licenceDaysLeft();
+        if (d < 0) {
+            return "";
+        }
+        String when = d == 0 ? "today" : d == 1 ? "tomorrow" : "in " + d + " days";
+        return "Your Tienda licence expires " + when + " (" + expiryFormatted() + ").";
+    }
+
+    /** True the first time it is called on a given day (to warn once a day). */
+    public static boolean firstWarningToday() {
+        String t = today().format(DAY);
+        if (t.equals(PREFS.get("expiryWarned", ""))) {
+            return false;
+        }
+        PREFS.put("expiryWarned", t);
+        return true;
     }
 
     /** Remove the stored licence (the next start asks for a key again). */
