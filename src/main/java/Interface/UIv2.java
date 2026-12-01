@@ -231,10 +231,9 @@ public final class UIv2 extends javax.swing.JFrame {
 
         //</editor-fold>
         //The below command makes the frame appear at the center of any screen
-        this.setVisible(true);
-        this.setLocationRelativeTo(null);
-        this.setResizable(true);
-        this.setExtendedState(getExtendedState() | UIv2.MAXIMIZED_BOTH);
+        // A normal window that opens maximized (title bar and taskbar stay
+        // visible); "Restore" gives a sensible size instead of a tiny one.
+        com.nkanabo.Tienda.Utilities.openMaximized(this);
         StockThread th = new StockThread();
 
         try {

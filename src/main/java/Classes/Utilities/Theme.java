@@ -99,6 +99,17 @@ public final class Theme {
             UIManager.put("TabbedPane.tabHeight", 36);
             UIManager.put("TitlePane.unifiedBackground", true);
 
+            // --- black text (the owner found the grey text too faint) -------
+            for (String k : new String[]{"Label.foreground", "Button.foreground", "CheckBox.foreground",
+                "RadioButton.foreground", "ToggleButton.foreground", "Table.foreground", "TableHeader.foreground",
+                "TextField.foreground", "TextArea.foreground", "PasswordField.foreground",
+                "FormattedTextField.foreground", "ComboBox.foreground", "List.foreground", "Spinner.foreground",
+                "Menu.foreground", "MenuItem.foreground", "MenuBar.foreground", "CheckBoxMenuItem.foreground",
+                "TabbedPane.foreground", "TitledBorder.titleColor", "ToolTip.foreground", "Tree.foreground",
+                "OptionPane.messageForeground", "ToolBar.foreground"}) {
+                UIManager.put(k, UiPolish.INK);
+            }
+
             installWindowNormalizer();
         } catch (Exception ignore) {
             // Styling is best-effort; the app must still run.
@@ -132,11 +143,21 @@ public final class Theme {
                 public void eventDispatched(AWTEvent event) {
                     if (event instanceof WindowEvent
                             && event.getID() == WindowEvent.WINDOW_OPENED) {
-                        Component w = ((WindowEvent) event).getWindow();
-                        SwingUtilities.invokeLater(() -> normalizeFonts(w));
+                        java.awt.Window w = ((WindowEvent) event).getWindow();
+                        SwingUtilities.invokeLater(() -> {
+                            normalizeFonts(w);
+                            UiPolish.window(w);
+                        });
+                    } else if (event instanceof java.awt.event.ContainerEvent
+                            && event.getID() == java.awt.event.ContainerEvent.COMPONENT_ADDED) {
+                        // Panels swapped in later (reports, brands, …) get the same treatment.
+                        Component child = ((java.awt.event.ContainerEvent) event).getChild();
+                        if (child.isShowing() || child instanceof javax.swing.JPanel) {
+                            SwingUtilities.invokeLater(() -> UiPolish.tree(child));
+                        }
                     }
                 }
-            }, AWTEvent.WINDOW_EVENT_MASK);
+            }, AWTEvent.WINDOW_EVENT_MASK | AWTEvent.CONTAINER_EVENT_MASK);
             installed = true;
             System.err.println("[Theme] window font normalizer installed");
         } catch (Throwable t) {

@@ -19,14 +19,43 @@ import java.util.List;
 import javax.imageio.ImageIO;
 
 /**
- * Draws the Tienda POS app icon (a shopping bag with a "T") and writes
- * tienda.png (512 px, Linux/macOS) and tienda.ico (16-256 px, Windows).
+ * Writes the Tienda POS app icon as tienda.png (512 px, Linux/macOS) and
+ * tienda.ico (16-256 px, Windows), from a source picture or, without one, a
+ * drawn shopping bag with a "T".
  *
- *   java packaging/IconMaker.java packaging
+ *   java packaging/IconMaker.java packaging packaging/tienda-storefront-512.png
  */
 public class IconMaker {
 
+    /** When set, icons are made from this picture instead of the drawn bag. */
+    static BufferedImage source;
+
+    /** Smooth downscale in halving steps (keeps small sizes crisp). */
+    static BufferedImage scaled(BufferedImage src, int size) {
+        BufferedImage cur = src;
+        int w = src.getWidth();
+        while (w / 2 >= size) {
+            w /= 2;
+            cur = resize(cur, w);
+        }
+        return w == size ? cur : resize(cur, size);
+    }
+
+    static BufferedImage resize(BufferedImage src, int size) {
+        BufferedImage out = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = out.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.drawImage(src, 0, 0, size, size, null);
+        g.dispose();
+        return out;
+    }
+
     static BufferedImage draw(int size) {
+        if (source != null) {
+            return scaled(source, size);
+        }
         BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -99,6 +128,9 @@ public class IconMaker {
 
     public static void main(String[] args) throws Exception {
         File dir = new File(args.length > 0 ? args[0] : ".");
+        if (args.length > 1) {
+            source = ImageIO.read(new File(args[1]));
+        }
         ImageIO.write(draw(512), "png", new File(dir, "tienda.png"));
         writeIco(new File(dir, "tienda.ico"), new int[]{16, 24, 32, 48, 64, 128, 256});
         System.out.println("Wrote tienda.png and tienda.ico to " + dir.getAbsolutePath());

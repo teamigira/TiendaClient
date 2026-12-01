@@ -53,10 +53,9 @@ public class Sale extends javax.swing.JFrame {
 
     public Sale() throws SQLException, ClassNotFoundException, ParseException {
         initComponents();
-        this.setVisible(true);
-        this.setLocationRelativeTo(null);
-        this.setResizable(true);
-        this.setExtendedState(Sale.MAXIMIZED_BOTH);
+        // A normal window that opens maximized (title bar and taskbar stay
+        // visible); "Restore" gives a sensible size instead of a tiny one.
+        com.nkanabo.Tienda.Utilities.openMaximized(this);
         SearchProductForm.setText("Code, Product name, Bar code scanner");
         jPopupMenu1.add(Autocomplete);
         mod = new DefaultListModel();
@@ -767,7 +766,7 @@ public class Sale extends javax.swing.JFrame {
 
         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         setName("Sale"); // NOI18N
-        setUndecorated(true);
+        setUndecorated(false);
 
         OrdersTable.setFont(new java.awt.Font("Segoe UI", 0, 18)); // NOI18N
         OrdersTable.setModel(new javax.swing.table.DefaultTableModel(

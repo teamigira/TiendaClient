@@ -209,4 +209,23 @@ public final class Utilities {
      * // 2015-09-28T16:16:23.315 System.out.println( LocalDateTime.now() );
       *
      */
+
+    /**
+     * Shows a main window as a normal (decorated) window, maximized to the
+     * screen's work area. Its restored size is 90% of the screen but never
+     * narrower than its layout needs (so nothing is cut off), centred.
+     */
+    public static void openMaximized(javax.swing.JFrame f) {
+        java.awt.Rectangle work = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+                .getMaximumWindowBounds();
+        java.awt.Dimension pref = f.getPreferredSize();
+        int w = Math.min(work.width, Math.max(work.width * 9 / 10, pref.width));
+        int h = Math.min(work.height, Math.max(work.height * 9 / 10, Math.min(pref.height, work.height)));
+        f.setResizable(true);
+        f.setMinimumSize(new java.awt.Dimension(Math.min(work.width, pref.width), Math.min(work.height, 600)));
+        f.setSize(w, h);
+        f.setLocationRelativeTo(null);
+        f.setVisible(true);
+        f.setExtendedState(f.getExtendedState() | java.awt.Frame.MAXIMIZED_BOTH);
+    }
 }
