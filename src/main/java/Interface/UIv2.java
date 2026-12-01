@@ -299,22 +299,8 @@ public final class UIv2 extends javax.swing.JFrame {
         } catch (Exception ignore) {
         }
         // Tell the owner about a newer version (if update.url is configured).
-        com.nkanabo.Tienda.UpdateChecker.checkInBackground(r -> java.awt.EventQueue.invokeLater(() -> {
-            Object[] options = {"Download", "Later"};
-            int choice = JOptionPane.showOptionDialog(this,
-                    "Tienda POS " + r.version + " is available (you have "
-                    + com.nkanabo.Tienda.AppInfo.VERSION + ")."
-                    + (r.notes.isEmpty() ? "" : "\n\n" + r.notes),
-                    "Update available", JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE,
-                    null, options, options[0]);
-            if (choice == 0) {
-                try {
-                    java.awt.Desktop.getDesktop().browse(java.net.URI.create(r.url));
-                } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(this, r.url, "Download link", JOptionPane.INFORMATION_MESSAGE);
-                }
-            }
-        }));
+        com.nkanabo.Tienda.UpdateChecker.checkInBackground(
+                r -> java.awt.EventQueue.invokeLater(() -> offerUpdate(r)));
         String today = new SimpleDateFormat("yyyy/MM/dd HH:mm:ss").format(Calendar.getInstance().getTime());
         todays.setText(String.valueOf(Calendar.getInstance().getTime()));
         // Low-stock warnings on the notification indicator (click to see the list).
@@ -3349,6 +3335,93 @@ public final class UIv2 extends javax.swing.JFrame {
     private void BrandsMenuMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_BrandsMenuMouseClicked
         showBrands();
     }//GEN-LAST:event_BrandsMenuMouseClicked
+
+    /**
+     * A newer signed version exists: offer to download it, then install it now
+     * (Tienda closes) or when Tienda next starts.
+     */
+    public void offerUpdate(com.nkanabo.Tienda.UpdateChecker.Release r) {
+        Object[] options = {"Download update", "Later"};
+        int choice = JOptionPane.showOptionDialog(this,
+                "Tienda POS " + r.version + " is available (you have "
+                + com.nkanabo.Tienda.AppInfo.VERSION + ")."
+                + (r.notes.isEmpty() ? "" : "\n\nWhat's new: " + r.notes)
+                + "\n\nYour sales, products and settings are kept.",
+                "Update available", JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE,
+                null, options, options[0]);
+        if (choice != 0) {
+            return;
+        }
+        javax.swing.JDialog progressDialog = new javax.swing.JDialog(this, "Downloading update", false);
+        javax.swing.JProgressBar bar = new javax.swing.JProgressBar();
+        bar.setStringPainted(true);
+        bar.setIndeterminate(r.size <= 0);
+        javax.swing.JPanel pp = new javax.swing.JPanel(new java.awt.BorderLayout(8, 8));
+        pp.setBorder(javax.swing.BorderFactory.createEmptyBorder(14, 14, 14, 14));
+        pp.add(new javax.swing.JLabel("Downloading Tienda POS " + r.version + "…"), java.awt.BorderLayout.NORTH);
+        pp.add(bar, java.awt.BorderLayout.CENTER);
+        progressDialog.setContentPane(pp);
+        progressDialog.setSize(420, 120);
+        progressDialog.setLocationRelativeTo(this);
+        progressDialog.setVisible(true);
+        new javax.swing.SwingWorker<java.nio.file.Path, Long>() {
+            @Override
+            protected java.nio.file.Path doInBackground() throws Exception {
+                return com.nkanabo.Tienda.UpdateChecker.download(r, n -> publish(n));
+            }
+
+            @Override
+            protected void process(java.util.List<Long> chunks) {
+                long n = chunks.get(chunks.size() - 1);
+                if (r.size > 0) {
+                    bar.setValue((int) Math.min(100, n * 100 / r.size));
+                }
+                bar.setString(n / 1024 + " KB");
+            }
+
+            @Override
+            protected void done() {
+                progressDialog.dispose();
+                java.nio.file.Path file;
+                try {
+                    file = get();
+                } catch (Exception ex) {
+                    Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                    Classes.Utilities.Log.error(cause);
+                    JOptionPane.showMessageDialog(UIv2.this, "The update could not be downloaded:\n"
+                            + cause.getMessage(), "Update", JOptionPane.ERROR_MESSAGE);
+                    return;
+                }
+                Object[] when = {"Install now", "When Tienda next starts"};
+                int pick = JOptionPane.showOptionDialog(UIv2.this,
+                        "The update is downloaded and checked.\n\n"
+                        + "Install now: Tienda closes, the installer runs, then Tienda opens again.\n"
+                        + "Or install it automatically the next time Tienda starts.",
+                        "Update ready", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE,
+                        null, when, when[0]);
+                try {
+                    if (pick == 0) {
+                        if (com.nkanabo.Tienda.UpdateChecker.launchInstaller(file)) {
+                            System.exit(0);
+                        } else {
+                            JOptionPane.showMessageDialog(UIv2.this, "Automatic installation works on Windows.\n"
+                                    + "The installer was saved to:\n" + file, "Update",
+                                    JOptionPane.INFORMATION_MESSAGE);
+                        }
+                    } else {
+                        com.nkanabo.Tienda.UpdateChecker.installAtNextStart(r, file);
+                        JOptionPane.showMessageDialog(UIv2.this,
+                                "Tienda POS " + r.version + " will be installed the next time Tienda starts.",
+                                "Update", JOptionPane.INFORMATION_MESSAGE);
+                    }
+                } catch (Exception ex) {
+                    Classes.Utilities.Log.error(ex);
+                    JOptionPane.showMessageDialog(UIv2.this, "Could not start the installer: " + ex.getMessage(),
+                            "Update", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
+    }
 
     /** Show the Brands page in the main panel. */
     private void showBrands() {

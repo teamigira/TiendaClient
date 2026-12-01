@@ -388,6 +388,21 @@ public final class LicenseManager {
         return "";
     }
 
+    /**
+     * True if {@code signatureB64} is a valid Ed25519 signature of {@code data}
+     * made with the seller's private key (used to trust update manifests).
+     */
+    public static boolean verifySellerSignature(byte[] data, String signatureB64) {
+        try {
+            Signature v = Signature.getInstance("Ed25519");
+            v.initVerify(publicKey());
+            v.update(data);
+            return v.verify(Base64.getDecoder().decode(signatureB64.trim()));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private static PublicKey publicKey() throws Exception {
         return KeyFactory.getInstance("Ed25519")
                 .generatePublic(new X509EncodedKeySpec(Base64.getDecoder().decode(PUBLIC_KEY)));

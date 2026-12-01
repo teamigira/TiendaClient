@@ -101,7 +101,14 @@ customer, reopen a held order, or reopen a completed order to correct it.
   file, best-seller analytics, customer loyalty points, expiry alerts, a second
   currency on receipts, and receipt design 105.
 
-## 11. Problems
+## 11. Updates
+
+When a new version is out, Tienda shows "Update available" after you log in.
+Click **Download update**, then **Install now** (Tienda closes, installs and
+opens again) or **When Tienda next starts**. Your sales, products and settings
+are kept. Tienda only installs updates signed by the seller.
+
+## 12. Problems
 
 | Problem | What to do |
 | --- | --- |

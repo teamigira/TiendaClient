@@ -113,6 +113,10 @@ private static void makeFolder() {
         // Errors go to <data folder>/logs for support.
         Classes.Utilities.Log.start();
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> Classes.Utilities.Log.error(e));
+        // An update chosen "for the next start" is installed before anything opens.
+        if (UpdateChecker.runPendingUpdate()) {
+            System.exit(0);
+        }
         // Kiswahili interface, if chosen in Tools > Language.
         Classes.Utilities.I18n.install();
         System.setProperty("sun.java2d.dpiaware", "false");

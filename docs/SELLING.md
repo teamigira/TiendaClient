@@ -66,8 +66,27 @@ The 14-day trial is built in, so demos need no key.
    (needs JDK 21, Maven, WiX 3.14). Set `SIGN_PFX` / `SIGN_PASSWORD` to sign.
 4. Install it over the previous version on a test PC and check sales,
    printing and that old data is still there.
-5. Upload the .msi and update the JSON at your `update.url`, for example:
-   `{"version":"2.2.0","url":"https://…/TiendaPOS-2.2.0.msi","notes":"…"}`.
+5. Sign the release (uses `~/.tienda-licensing/private.key`; nothing secret is
+   written to the output):
+   ```bash
+   java tools/release/TiendaReleaseTool.java --version 2.2.0 \
+     --file "target/installer/Tienda POS-2.2.0.msi" \
+     --url "https://github.com/teamigira/TiendaClient/releases/download/v2.2.0/TiendaPOS-2.2.0.msi" \
+     --notes "What changed, in one line"
+   ```
+   This writes `tienda-update.json` (version, link, SHA-256, signature).
+6. On GitHub, create release `v2.2.0` on this repo and attach **both** files,
+   with the .msi renamed to match the link (`TiendaPOS-2.2.0.msi`). The app reads
+   `https://github.com/teamigira/TiendaClient/releases/latest/download/tienda-update.json`
+   (set in `update.url`), so the newest release is what shops see.
+
+How shops receive it: at start Tienda reads the manifest, ignores it unless
+the signature matches the key built into the app, and offers "Download
+update". The installer is downloaded, its SHA-256 checked, and then installed
+now (Tienda closes, the .msi upgrades it in place, Tienda reopens) or the next
+time Tienda starts. Data in `%LOCALAPPDATA%\Tienda` is not touched. To host
+updates elsewhere (e.g. your own server), put the two files there and change
+`update.url`; blank turns updates off.
 
 ## 5. Before the first sale: checklist
 
