@@ -211,21 +211,46 @@ public final class Utilities {
      */
 
     /**
-     * Shows a main window as a normal (decorated) window, maximized to the
-     * screen's work area. Its restored size is 90% of the screen but never
-     * narrower than its layout needs (so nothing is cut off), centred.
+     * Opens a main window so its title bar (minimise / maximise / close) is
+     * always visible.
+     *
+     * <p>On Windows it is maximized to the work area (above the taskbar). Under
+     * Linux/WSLg, Java's maximize makes the frame wider than the screen, which
+     * pushes the minimise/maximise/close buttons off the right edge, so there it
+     * opens as a normal window covering 85% of the screen the mouse is on; the
+     * maximise button still works.
+     * The window is never narrower than its layout needs (capped at the screen).
      */
     public static void openMaximized(javax.swing.JFrame f) {
-        java.awt.Rectangle work = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
-                .getMaximumWindowBounds();
+        java.awt.GraphicsConfiguration gc = null;
+        try {
+            java.awt.PointerInfo p = java.awt.MouseInfo.getPointerInfo();
+            if (p != null) {
+                gc = p.getDevice().getDefaultConfiguration();
+            }
+        } catch (Exception ignore) {
+            // headless or no pointer
+        }
+        if (gc == null) {
+            gc = f.getGraphicsConfiguration();
+        }
+        java.awt.Rectangle scr = gc.getBounds();
+        java.awt.Insets in = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(gc);
+        java.awt.Rectangle work = new java.awt.Rectangle(scr.x + in.left, scr.y + in.top,
+                scr.width - in.left - in.right, scr.height - in.top - in.bottom);
         java.awt.Dimension pref = f.getPreferredSize();
-        int w = Math.min(work.width, Math.max(work.width * 9 / 10, pref.width));
-        int h = Math.min(work.height, Math.max(work.height * 9 / 10, Math.min(pref.height, work.height)));
+        boolean windows = System.getProperty("os.name", "").toLowerCase().contains("win");
+        // WSLg places new windows itself (from the monitor's left edge), so leave
+        // a margin there; on Windows this is only the size used by "Restore".
+        int pct = windows ? 90 : 85;
+        int w = Math.min(work.width, Math.max(work.width * pct / 100, pref.width));
+        int h = Math.min(work.height, Math.max(work.height * pct / 100, Math.min(pref.height, work.height)));
         f.setResizable(true);
         f.setMinimumSize(new java.awt.Dimension(Math.min(work.width, pref.width), Math.min(work.height, 600)));
-        f.setSize(w, h);
-        f.setLocationRelativeTo(null);
+        f.setBounds(work.x + (work.width - w) / 2, work.y + (work.height - h) / 2, w, h);
         f.setVisible(true);
-        f.setExtendedState(f.getExtendedState() | java.awt.Frame.MAXIMIZED_BOTH);
+        if (windows) {
+            f.setExtendedState(f.getExtendedState() | java.awt.Frame.MAXIMIZED_BOTH);
+        }
     }
 }

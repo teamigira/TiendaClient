@@ -56,7 +56,11 @@ public class Sale extends javax.swing.JFrame {
         // A normal window that opens maximized (title bar and taskbar stay
         // visible); "Restore" gives a sensible size instead of a tiny one.
         com.nkanabo.Tienda.Utilities.openMaximized(this);
-        SearchProductForm.setText("Code, Product name, Bar code scanner");
+        // A hint drawn by FlatLaf when the box is empty; it is never part of
+        // the text (before, the hint was real text and a scan was appended to it).
+        SearchProductForm.setText("");
+        SearchProductForm.putClientProperty("JTextField.placeholderText",
+                "Code, product name or scan a barcode");
         jPopupMenu1.add(Autocomplete);
         mod = new DefaultListModel();
         autocompleteProducts.setModel(mod);
@@ -243,7 +247,13 @@ public class Sale extends javax.swing.JFrame {
     /** Adds what is typed in the search box: a code, a barcode or a product name. */
     private void addFromSearchBox() {
         String typed = SearchProductForm.getText().trim();
-        if (typed.isEmpty() || typed.equals("Code, Product name, Bar code scanner")) {
+        // Old builds put the hint into the box as text; never look that up.
+        for (String hint : new String[]{"Code, Product name, Bar code scanner", "Code, Product name or use Barcode Scanner"}) {
+            if (typed.startsWith(hint)) {
+                typed = typed.substring(hint.length()).trim();
+            }
+        }
+        if (typed.isEmpty()) {
             showStatus("Type or scan a product first.", true);
             return;
         }
@@ -688,7 +698,7 @@ public class Sale extends javax.swing.JFrame {
         TotalLabel = new javax.swing.JLabel();
         TotalLabel1 = new javax.swing.JLabel();
         jPanel2 = new javax.swing.JPanel();
-        SearchProductForm = new javax.swing.JTextField("Code, Product name or use Barcode Scanner");
+        SearchProductForm = new javax.swing.JTextField();
         quantitylabelSales = new javax.swing.JLabel();
         pricelabel = new javax.swing.JLabel();
         totallabel = new javax.swing.JLabel();
@@ -830,7 +840,7 @@ public class Sale extends javax.swing.JFrame {
         SearchProductForm.setBackground(new java.awt.Color(255, 255, 204));
         SearchProductForm.setFont(new java.awt.Font("Segoe UI", 0, 24)); // NOI18N
         SearchProductForm.setForeground(new java.awt.Color(204, 204, 204));
-        SearchProductForm.setText("Code, Product name, Bar code scanner");
+        SearchProductForm.setText("");
         SearchProductForm.setBorder(null);
         SearchProductForm.addFocusListener(new java.awt.event.FocusAdapter() {
             public void focusGained(java.awt.event.FocusEvent evt) {
@@ -1092,7 +1102,11 @@ public class Sale extends javax.swing.JFrame {
             } catch (ClassNotFoundException | ParseException | SQLException ex) {
                 Logger.getLogger(Sale.class.getName()).log(Level.SEVERE, null, ex);
             }
-            jPopupMenu1.show(SearchProductForm, 0, SearchProductForm.getHeight());
+            if (mod.isEmpty() || Search.isEmpty()) {
+                jPopupMenu1.setVisible(false);
+            } else {
+                jPopupMenu1.show(SearchProductForm, 0, SearchProductForm.getHeight());
+            }
         }
     }//GEN-LAST:event_SearchProductFormKeyReleased
 
@@ -1109,7 +1123,7 @@ public class Sale extends javax.swing.JFrame {
     private void SearchProductFormMouseExited(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_SearchProductFormMouseExited
         // TODO add your handling code here:
         if (SearchProductForm.getText().equals("")) {
-            SearchProductForm.setText("Code, Product name, Bar code scanner");
+            SearchProductForm.setText("");
         }
     }//GEN-LAST:event_SearchProductFormMouseExited
 
@@ -1121,14 +1135,14 @@ public class Sale extends javax.swing.JFrame {
     private void SearchProductFormFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_SearchProductFormFocusLost
         // TODO add your handling code here:
         if (SearchProductForm.getText().equals("")) {
-            SearchProductForm.setText("Code, Product name, Bar code scanner");
+            SearchProductForm.setText("");
         }
     }//GEN-LAST:event_SearchProductFormFocusLost
 
     private void SearchProductFormFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_SearchProductFormFocusGained
         // TODO add your handling code here:
         if (SearchProductForm.getText().equals("")) {
-            SearchProductForm.setText("Code, Product name, Bar code scanner");
+            SearchProductForm.setText("");
         }
     }//GEN-LAST:event_SearchProductFormFocusGained
 
